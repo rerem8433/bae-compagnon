@@ -1,0 +1,11 @@
+# compilation
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+*.apk
+# clé de signature des versions publiées : jamais dans le dépôt
+app/signature/
+# captures brutes du robot (les images du tutoriel sont dans app/src/main/res)
+captures/
