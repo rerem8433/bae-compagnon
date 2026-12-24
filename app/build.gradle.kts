@@ -14,8 +14,9 @@ android {
         applicationId = "app.bae.compagnon"
         minSdk = 23
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.3.0"
+        versionCode = 7
+        // suit la version de Bae ; un 4e nombre (1.5.2.1) pour une version de Compagnon entre deux versions de Bae
+        versionName = "1.5.2"
     }
 
     // Clé de signature des versions publiées : gardée hors du dépôt (signature/ est ignoré par git).
@@ -44,6 +45,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
     sourceSets["main"].java.srcDirs("src/main/kotlin")
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }
 
 kotlin {

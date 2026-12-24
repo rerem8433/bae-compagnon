@@ -3,13 +3,17 @@ package app.bae.compagnon
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -21,6 +25,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -32,6 +37,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
+import java.io.SequenceInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -50,10 +56,20 @@ class MainActivity : Activity() {
     private var web: WebView? = null
     private var tutoPage = -1
     private var pendingToken: String? = null
+    private val voix by lazy { Voix(this) { code -> web?.takeIf { isRobot(it.url) }?.evaluateJavascript(code, null) } }
+    private val voixJs by lazy { assets.open("voix.js").bufferedReader().use { it.readText() } }
+
+    private val updates by lazy { Version(prefs, version) }
 
     private val host: String get() = prefs.getString("host", "") ?: ""
     private val port: Int get() = prefs.getInt("port", DEFAULT_PORT)
     private val base: String get() = "http://$host:$port"
+
+    /** Adresse du robot ? Android écrit « http://IP/ » sans le port quand c'est 80 : on compare hôte et port, pas le texte. */
+    private fun isRobot(url: String?): Boolean {
+        val u = Uri.parse(url ?: return false)
+        return u.scheme == "http" && u.host == host && (if (u.port == -1) 80 else u.port) == port
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -294,16 +310,37 @@ class MainActivity : Activity() {
             w.settings.javaScriptEnabled = true
             w.settings.domStorageEnabled = true
             w.settings.mediaPlaybackRequiresUserGesture = false
+            w.addJavascriptInterface(voix, "BaeVoix")
             w.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url
-                    if (url.host == host && (url.port == port || (url.port == -1 && port == 80))) return false
+                    if (isRobot(url.toString())) return false
                     // lien vers un autre site : navigateur du téléphone
                     try { startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (_: Exception) {}
                     return true
                 }
 
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { voix.stop() }
+
+                // le module vocal est placé en tête du script de Bae : il est là avant tout le reste. En cas d'échec, Bae se
+                // charge normalement et le module est ajouté ensuite (ci-dessous)
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    if (request.method != "GET" || request.url.path != "/app.js" || !isRobot(request.url.toString())) return null
+                    return try {
+                        val c = URL(request.url.toString()).openConnection() as HttpURLConnection
+                        c.connectTimeout = 5000; c.readTimeout = 15000
+                        if (c.responseCode != 200) return null
+                        WebResourceResponse("text/javascript", "utf-8", SequenceInputStream((voixJs + "\n").byteInputStream(), c.inputStream))
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+
+                // dès que la page s'affiche, avant que Bae ne dessine ses boutons
+                override fun onPageCommitVisible(view: WebView, url: String) { if (isRobot(url)) view.evaluateJavascript(voixJs, null) }
+
                 override fun onPageFinished(view: WebView, url: String) {
+                    if (isRobot(url)) view.evaluateJavascript(voixJs, null)
                     val t = pendingToken ?: return
                     pendingToken = null
                     // le jeton d'appairage obtenu dans la fenêtre de connexion, là où l'interface de Bae le cherche
@@ -317,13 +354,13 @@ class MainActivity : Activity() {
                 @Deprecated("Android 6")
                 @Suppress("DEPRECATION")
                 override fun onReceivedError(view: WebView, errorCode: Int, description: String?, failingUrl: String?) {
-                    if (failingUrl == view.url || failingUrl?.startsWith(base) == true) showOffline()
+                    if (failingUrl == view.url || isRobot(failingUrl)) showOffline()
                 }
             }
             web = w
         }
         if (w.parent == null) { root.removeAllViews(); root.addView(w) }
-        if (reload || w.url == null || !w.url!!.startsWith(base)) w.loadUrl("$base/")
+        if (reload || !isRobot(w.url)) w.loadUrl("$base/")
     }
 
     // ------------------------------------------------------------------ bouton Veille
@@ -334,14 +371,44 @@ class MainActivity : Activity() {
             "Mettre le robot en veille" to { sleepRobot() },
             "Saisir un nouveau code d'appairage" to { showConnect("Le code a changé ? Il change à chaque redémarrage du robot : saisissez le nouveau (Réglages › Téléphone sur le robot).") },
             "Changer de robot (adresse, port)" to { showConnect() },
+            "Diagnostic des commandes vocales" to { showVoiceReport() },
             "Revoir le tutoriel" to { showTuto(0) },
         )
+        // un toast ne se touche pas : c'est ici qu'on ouvre le téléchargement
+        updates.available?.let { v -> items.add(0, "Télécharger la version $v" to { openDownload() }) }
         if (withQuit) items += "Quitter" to { finish() }
         AlertDialog.Builder(this)
-            .setTitle("Bae Compagnon")
+            .setTitle("Bae Compagnon $version")
             .setItems(items.map { it.first }.toTypedArray()) { _, which -> items[which].second() }
             .setNegativeButton("Fermer", null)
             .show()
+    }
+
+    private fun openDownload() {
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Version.PAGE))) }
+        catch (_: Exception) { Toast.makeText(this, "Aucun navigateur pour ouvrir ${Version.PAGE}", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun checkUpdates() = updates.check { v ->
+        main.post { if (!isFinishing) Toast.makeText(this, "Bae Compagnon $v est disponible. Menu du bouton Retour pour la télécharger.", Toast.LENGTH_LONG).show() }
+    }
+
+    private val version: String get() = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+
+    /** Tout ce qu'il faut pour comprendre une panne de la voix, à copier d'un appui. */
+    private fun showVoiceReport() {
+        val w = web ?: return
+        w.evaluateJavascript("(function(){try{return 'module '+(window.__baeVoix?'chargé':'ABSENT')+', pont '+(typeof window.BaeVoix)+', sécurisé '+window.isSecureContext+', reconnaissance '+(typeof window.webkitSpeechRecognition)+', bouton '+document.querySelectorAll('.vrow .vbtn').length}catch(e){return String(e)}})()") { page ->
+            val report = "Bae Compagnon $version · Android ${Build.VERSION.RELEASE} · ${Build.MANUFACTURER} ${Build.MODEL}\n" +
+                "Navigateur intégré : ${Regex("Chrome/([\\d.]+)").find(w.settings.userAgentString)?.groupValues?.get(1)}\n" +
+                "Page : ${page?.trim('"')}\nAdresse : ${w.url}\n${voix.report()}"
+            AlertDialog.Builder(this).setTitle("Commandes vocales").setMessage(report)
+                .setPositiveButton("Copier") { _, _ ->
+                    (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Bae Compagnon", report))
+                    Toast.makeText(this, "Copié", Toast.LENGTH_SHORT).show()
+                }
+                .setNegativeButton("Fermer", null).show()
+        }
     }
 
     /** Le jeton d'appairage est celui que l'interface de Bae garde dans la page. */
@@ -392,6 +459,7 @@ class MainActivity : Activity() {
     }
 
     private fun destroyWeb() {
+        voix.stop()
         web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         web = null
     }
@@ -408,8 +476,17 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == Voix.REQUEST_MIC) voix.onPermission(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+    }
+
+    override fun onPause() { super.onPause(); voix.onPause() }
+    override fun onResume() { super.onResume(); voix.onResume(); checkUpdates() }
+
     override fun onDestroy() {
         destroyWeb()
+        voix.destroy()
         super.onDestroy()
     }
 
