@@ -31,7 +31,7 @@ Dans une recette, touchez « Commandes » et autorisez le micro. Dites « suivan
 
 ## Le code d'appairage
 
-Bae tire un **nouveau code à chaque démarrage** (et après 10 essais ratés), et oublie alors les téléphones appairés. Après un redémarrage du robot, Bae redemande le code dès qu'une commande en a besoin ; on peut aussi le saisir par Retour › « Saisir un nouveau code d'appairage ». L'adresse IP et le port, eux, ne changent pas.
+Le code a **6 chiffres** depuis Bae 1.6.0, 4 avant ; l'appli accepte les deux. Bae tire un **nouveau code à chaque démarrage** (et après 10 essais ratés), et oublie alors les téléphones appairés. Après un redémarrage du robot, Bae redemande le code dès qu'une commande en a besoin ; on peut aussi le saisir par Retour › « Saisir un nouveau code d'appairage ». L'adresse IP et le port, eux, ne changent pas.
 
 ## Installation
 
@@ -43,7 +43,7 @@ Android 6.0 ou plus récent. Le téléphone doit être sur le même Wi-Fi que le
 
 ## Versions
 
-Le numéro suit celui de Bae : Compagnon 1.5.2 accompagne Bae 1.5.2. Un quatrième nombre (1.5.2.1) désigne une version de Compagnon sortie entre deux versions de Bae.
+Le numéro suit celui de Bae : Compagnon 1.6.1 accompagne Bae 1.6.1. Un quatrième nombre (1.6.1.1) désigne une version de Compagnon sortie entre deux versions de Bae.
 
 L'appli demande à GitHub, au plus deux fois par jour, le numéro de la dernière version publiée. Elle n'envoie aucune donnée sur vous ou votre robot, et n'installe rien toute seule.
 

@@ -180,7 +180,7 @@ class MainActivity : Activity() {
 
         val ipField = field(host.ifEmpty { wifiPrefix() }, "Adresse IP, par ex. 192.168.1.20", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val portField = field(port.toString(), "Port", InputType.TYPE_CLASS_NUMBER).apply { filters = arrayOf(InputFilter.LengthFilter(5)) }
-        val codeField = field("", "Code d'appairage (4 chiffres)", InputType.TYPE_CLASS_NUMBER).apply { filters = arrayOf(InputFilter.LengthFilter(4)) }
+        val codeField = field("", "Code d'appairage (6 chiffres)", InputType.TYPE_CLASS_NUMBER).apply { filters = arrayOf(InputFilter.LengthFilter(6)) }
         val status = text(message ?: "", 14f, if (message != null) WARN else TEXT2)
         val search = button("Chercher le robot", primary = false) {}
 
@@ -229,7 +229,7 @@ class MainActivity : Activity() {
                 val code = codeField.text.toString().trim()
                 if (!IP.matches(ip)) { status.setTextColor(WARN); status.text = "Adresse IP invalide : 4 nombres séparés par des points."; return@setOnClickListener }
                 if (p == null || p !in 1..65535) { status.setTextColor(WARN); status.text = "Port invalide."; return@setOnClickListener }
-                if (code.isNotEmpty() && code.length != 4) { status.setTextColor(WARN); status.text = "Le code a 4 chiffres."; return@setOnClickListener }
+                if (code.isNotEmpty() && !CODE.matches(code)) { status.setTextColor(WARN); status.text = "Le code a 6 chiffres (4 avant Bae 1.6.0)."; return@setOnClickListener }
                 ok.isEnabled = false
                 status.setTextColor(TEXT2); status.text = "Connexion à $ip:$p…"
                 Thread {
@@ -535,6 +535,8 @@ class MainActivity : Activity() {
     companion object {
         const val DEFAULT_PORT = 8080
         private val IP = Regex("""^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$""")
+        /** 6 chiffres depuis Bae 1.6.0, 4 avant. */
+        val CODE = Regex("""\d{4}|\d{6}""")
         // couleurs de l'interface web de Bae (app.css)
         val BG = 0xFF0E0F10.toInt()
         val FIELD = 0xFF1A1C1F.toInt()
