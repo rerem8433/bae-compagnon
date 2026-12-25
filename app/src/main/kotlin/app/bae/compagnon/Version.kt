@@ -6,7 +6,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Regarde sur GitHub si une version plus récente est publiée, au plus deux fois par jour. Rien d'autre n'est envoyé
+ * Regarde sur GitHub si une version plus récente est publiée, au plus une fois par heure, ou à la demande. Rien d'autre n'est envoyé
  * que la demande elle-même. Sans Internet, l'appli n'en dit rien et réessaie plus tard.
  */
 class Version(private val prefs: SharedPreferences, private val installed: String) {
@@ -15,23 +15,36 @@ class Version(private val prefs: SharedPreferences, private val installed: Strin
     /** Version publiée plus récente que celle-ci, d'après la dernière vérification réussie. */
     val available: String? get() = prefs.getString("latest", null)?.takeIf { isNewer(it, installed) }
 
-    /** [announce] est appelé sur un fil de fond, seulement après une vérification qui trouve plus récent. */
+    /** Vérification discrète à l'ouverture. [announce] (fil de fond) : version plus récente, pas encore annoncée aujourd'hui. */
     fun check(announce: (String) -> Unit) {
-        val sinceLast = System.currentTimeMillis() - prefs.getLong("latestCheck", 0)
-        if (busy || sinceLast in 0 until EVERY_MS) return
+        if (busy || !due(prefs.getLong("latestCheck", 0), System.currentTimeMillis(), CHECK_MS)) return
         busy = true
         Thread {
             try {
-                val latest = fetch()
-                if (latest != null) {
-                    prefs.edit().putString("latest", latest).putLong("latestCheck", System.currentTimeMillis()).apply()
-                    if (isNewer(latest, installed)) announce(latest)
+                val latest = refresh()
+                val now = System.currentTimeMillis()
+                if (latest != null && isNewer(latest, installed) && (latest != prefs.getString("announced", null) || due(prefs.getLong("announcedAt", 0), now, ANNOUNCE_MS))) {
+                    announced(latest)
+                    announce(latest)
                 }
             } finally {
                 busy = false
             }
         }.start()
     }
+
+    /** Vérification demandée dans le menu : toujours faite, et toujours une réponse. [done] (fil de fond) : dernière version publiée, null si GitHub ne répond pas. */
+    fun search(done: (String?) -> Unit) {
+        Thread {
+            val latest = refresh()
+            if (latest != null && isNewer(latest, installed)) announced(latest)
+            done(latest)
+        }.start()
+    }
+
+    private fun refresh(): String? = fetch()?.also { prefs.edit().putString("latest", it).putLong("latestCheck", System.currentTimeMillis()).apply() }
+
+    private fun announced(version: String) = prefs.edit().putString("announced", version).putLong("announcedAt", System.currentTimeMillis()).apply()
 
     private fun fetch(): String? = try {
         val c = URL(API).openConnection() as HttpURLConnection
@@ -46,7 +59,11 @@ class Version(private val prefs: SharedPreferences, private val installed: Strin
     companion object {
         const val PAGE = "https://github.com/rerem8433/bae-compagnon/releases/latest"
         private const val API = "https://api.github.com/repos/rerem8433/bae-compagnon/releases/latest"
-        private const val EVERY_MS = 12 * 3600_000L
+        private const val CHECK_MS = 3600_000L
+        private const val ANNOUNCE_MS = 24 * 3600_000L
+
+        /** Assez de temps écoulé ? Une date dans le futur (horloge du téléphone corrigée depuis) ne bloque rien. */
+        fun due(last: Long, now: Long, every: Long): Boolean = now - last !in 0 until every
 
         /** « v1.5.2 » donne « 1.5.2 » ; null si ce n'est pas un numéro de version. */
         fun clean(tag: String): String? = tag.trim().removePrefix("v").takeIf { Regex("""\d{1,6}(\.\d{1,6}){1,3}""").matches(it) }

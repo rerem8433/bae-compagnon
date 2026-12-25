@@ -17,6 +17,15 @@ class VersionTest {
             assertFalse("$a > $b", Version.isNewer(a, b))
     }
 
+    @Test fun delais() {
+        val h = 3600_000L
+        assertTrue(Version.due(0, 100 * h, h))
+        assertFalse(Version.due(100 * h, 100 * h, h))
+        assertFalse(Version.due(100 * h, 101 * h - 1, h))
+        assertTrue(Version.due(100 * h, 101 * h, h))
+        assertTrue("horloge reculée", Version.due(100 * h, 50 * h, h))
+    }
+
     @Test fun etiquettes() {
         assertEquals("1.5.2", Version.clean("v1.5.2"))
         assertNull(Version.clean("v1.5.2-beta"))

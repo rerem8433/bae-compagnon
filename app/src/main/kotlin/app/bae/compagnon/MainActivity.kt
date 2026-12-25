@@ -375,7 +375,9 @@ class MainActivity : Activity() {
             "Revoir le tutoriel" to { showTuto(0) },
         )
         // un toast ne se touche pas : c'est ici qu'on ouvre le téléchargement
-        updates.available?.let { v -> items.add(0, "Télécharger la version $v" to { openDownload() }) }
+        val newer = updates.available
+        if (newer != null) items.add(0, "Télécharger la version $newer" to { openDownload() })
+        else items += "Rechercher une mise à jour" to { searchUpdate() }
         if (withQuit) items += "Quitter" to { finish() }
         AlertDialog.Builder(this)
             .setTitle("Bae Compagnon $version")
@@ -387,6 +389,20 @@ class MainActivity : Activity() {
     private fun openDownload() {
         try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Version.PAGE))) }
         catch (_: Exception) { Toast.makeText(this, "Aucun navigateur pour ouvrir ${Version.PAGE}", Toast.LENGTH_LONG).show() }
+    }
+
+    private fun searchUpdate() {
+        val wait = Toast.makeText(this, "Recherche d'une mise à jour…", Toast.LENGTH_SHORT).apply { show() }
+        updates.search { latest -> main.post {
+            wait.cancel()   // sinon la réponse attend la fin de ce message
+            if (isFinishing || isDestroyed) return@post
+            when {
+                latest == null -> Toast.makeText(this, "GitHub ne répond pas. Vérifiez la connexion Internet du téléphone.", Toast.LENGTH_LONG).show()
+                !Version.isNewer(latest, version) -> Toast.makeText(this, "Vous avez la dernière version ($version).", Toast.LENGTH_LONG).show()
+                else -> AlertDialog.Builder(this).setTitle("Version $latest disponible").setMessage("Vous avez la version $version.")
+                    .setPositiveButton("Télécharger") { _, _ -> openDownload() }.setNegativeButton("Plus tard", null).show()
+            }
+        } }
     }
 
     private fun checkUpdates() = updates.check { v ->

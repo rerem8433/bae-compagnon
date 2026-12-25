@@ -13,9 +13,9 @@ Bae remplace l'appli d'origine du **Monsieur Cuisine Connect** (Lidl, SKMC 1200)
 - **Tutoriel au premier lancement**, en 3 étapes avec des captures de l'écran du robot : où trouver l'adresse IP, le port et le code d'appairage (Réglages › Téléphone dans Bae).
 - **Fenêtre de connexion** : adresse IP, port (8080 par défaut, comme Bae) et code d'appairage. Le bouton **« Chercher le robot »** parcourt le Wi-Fi et trouve Bae tout seul. L'appli vérifie que c'est bien un robot Bae avant d'enregistrer.
 - **Bae en plein écran**, dans un navigateur intégré, en portrait comme en paysage, sans recharger la page quand on tourne le téléphone.
-- **Bouton Retour** : il revient en arrière dans Bae. Au début de l'historique, il ouvre un menu : mettre le robot en veille, nouveau code d'appairage, changer de robot, diagnostic des commandes vocales, revoir le tutoriel, quitter.
+- **Bouton Retour** : il revient en arrière dans Bae. Au début de l'historique, il ouvre un menu : mettre le robot en veille, nouveau code d'appairage, changer de robot, diagnostic des commandes vocales, revoir le tutoriel, rechercher une mise à jour, quitter.
 - **Commandes vocales et lecture à voix haute** : les boutons « Commandes » et « Voix » de Bae fonctionnent dans l'appli (voir plus bas).
-- **Nouvelle version** : un message prévient quand une version plus récente est publiée, et le menu du bouton Retour permet de l'ouvrir.
+- **Nouvelle version** : un message prévient, au plus une fois par jour, quand une version plus récente est publiée. Le menu du bouton Retour permet de l'ouvrir, ou de « Rechercher une mise à jour » tout de suite.
 - **Robot injoignable** : un écran propose de réessayer ou de changer d'adresse.
 
 Toutes les fonctions sont celles de l'interface web de Bae : recettes, lancer une recette, suivre la cuisson, mode manuel, frigo, semaine, courses.
@@ -45,7 +45,7 @@ Android 6.0 ou plus récent. Le téléphone doit être sur le même Wi-Fi que le
 
 Le numéro suit celui de Bae : Compagnon 1.6.1 accompagne Bae 1.6.1. Un quatrième nombre (1.6.1.1) désigne une version de Compagnon sortie entre deux versions de Bae.
 
-L'appli demande à GitHub, au plus deux fois par jour, le numéro de la dernière version publiée. Elle n'envoie aucune donnée sur vous ou votre robot, et n'installe rien toute seule.
+L'appli demande à GitHub, au plus une fois par heure quand on l'ouvre, le numéro de la dernière version publiée. Elle n'envoie aucune donnée sur vous ou votre robot, et n'installe rien toute seule.
 
 ## Compiler
 
