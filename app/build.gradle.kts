@@ -14,9 +14,9 @@ android {
         applicationId = "app.bae.compagnon"
         minSdk = 23
         targetSdk = 34
-        versionCode = 10
+        versionCode = 11
         // suit la version de Bae ; un 4e nombre (1.6.1.1) pour une version de Compagnon entre deux versions de Bae
-        versionName = "1.8.0"
+        versionName = "1.8.0.1"
     }
 
     // Clé de signature des versions publiées : gardée hors du dépôt (signature/ est ignoré par git).

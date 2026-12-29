@@ -56,7 +56,7 @@ class MainActivity : Activity() {
     private lateinit var root: FrameLayout
     private var web: WebView? = null
     private var tutoPage = -1
-    private var pendingToken: String? = null
+    @Volatile private var pendingToken: String? = null
     private val voix by lazy { Voix(this) { code -> web?.takeIf { isRobot(it.url) }?.evaluateJavascript(code, null) } }
     private val voixJs by lazy { assets.open("voix.js").bufferedReader().use { it.readText() } }
 
@@ -74,6 +74,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Bae accepte 7 connexions par téléphone et coupe les suivantes : ne pas garder les nôtres ouvertes à côté de la page
+        System.setProperty("http.keepAlive", "false")
         root = FrameLayout(this).apply { setBackgroundColor(BG) }
         setContentView(root)
         when {
@@ -330,7 +332,11 @@ class MainActivity : Activity() {
                     return true
                 }
 
-                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) { voix.stop() }
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    voix.stop()
+                    main.removeCallbacks(reloadPage)
+                    incomplete = false
+                }
 
                 // le module vocal est placé en tête du script de Bae : il est là avant tout le reste. En cas d'échec, Bae se
                 // charge normalement et le module est ajouté ensuite (ci-dessous)
@@ -340,7 +346,9 @@ class MainActivity : Activity() {
                         val c = URL(request.url.toString()).openConnection() as HttpURLConnection
                         c.connectTimeout = 5000; c.readTimeout = 15000
                         if (c.responseCode != 200) return null
-                        WebResourceResponse("text/javascript", "utf-8", SequenceInputStream((voixJs + "\n").byteInputStream(), c.inputStream))
+                        // le jeton d'un nouvel appairage est posé ici, avant que Bae ne lise le sien
+                        val head = (pendingToken?.let { storeToken(it) } ?: "") + voixJs + "\n"
+                        WebResourceResponse("text/javascript", "utf-8", SequenceInputStream(head.byteInputStream(), c.inputStream))
                     } catch (_: Exception) {
                         null
                     }
@@ -350,15 +358,24 @@ class MainActivity : Activity() {
                 override fun onPageCommitVisible(view: WebView, url: String) { if (isRobot(url)) view.evaluateJavascript(voixJs, null) }
 
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (isRobot(url)) view.evaluateJavascript(voixJs, null)
+                    if (!isRobot(url)) return
+                    view.evaluateJavascript(voixJs, null)
+                    if (!incomplete) reloads = 0
                     val t = pendingToken ?: return
-                    pendingToken = null
-                    // le jeton d'appairage obtenu dans la fenêtre de connexion, là où l'interface de Bae le cherche
-                    view.evaluateJavascript("try{localStorage.setItem('toque.token','$t')}catch(e){};location.reload();", null)
+                    // normalement déjà posé avec app.js ; sinon (module non ajouté) on le pose et on recharge
+                    view.evaluateJavascript("(function(){try{return localStorage.getItem('toque.token')==='$t'}catch(e){return true}})()") { done ->
+                        if (pendingToken != t) return@evaluateJavascript
+                        pendingToken = null
+                        if (done != "true") view.evaluateJavascript(storeToken(t) + "location.reload();", null)
+                    }
+                }
+
+                override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                    if (isPagePart(request)) partMissing()
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (request.isForMainFrame) showOffline()
+                    if (request.isForMainFrame) showOffline() else if (isPagePart(request)) partMissing()
                 }
 
                 @Deprecated("Android 6")
@@ -371,6 +388,29 @@ class MainActivity : Activity() {
         }
         if (w.parent == null) { root.removeAllViews(); root.addView(w) }
         if (reload || !isRobot(w.url)) w.loadUrl("$base/")
+    }
+
+    private fun storeToken(token: String) = "try{localStorage.setItem('toque.token','$token')}catch(e){};"
+
+    // Un navigateur ne redemande pas un script raté (robot saturé, Wi-Fi faible) : l'accueil s'affiche, puis Bae échoue
+    // sur « Guide is not defined ». On recharge la page, en laissant au robot le temps de fermer les connexions.
+    @Volatile private var incomplete = false
+    private var reloads = 0
+    private val reloadPage = Runnable { web?.reload() }
+
+    private fun isPagePart(request: WebResourceRequest): Boolean =
+        isRobot(request.url.toString()) && isPagePart(request.url.path ?: "")
+
+    private fun partMissing() {
+        if (incomplete) return
+        incomplete = true
+        if (reloads >= MAX_RELOADS) {
+            reloads = 0
+            Toast.makeText(this, "Bae mal chargé : quittez l'appli, puis rouvrez-la.", Toast.LENGTH_LONG).show()
+            return
+        }
+        reloads++
+        main.postDelayed(reloadPage, 1500L * reloads)
     }
 
     // ------------------------------------------------------------------ bouton Veille
@@ -485,6 +525,7 @@ class MainActivity : Activity() {
     }
 
     private fun destroyWeb() {
+        main.removeCallbacks(reloadPage)
         voix.stop()
         web?.let { (it.parent as? ViewGroup)?.removeView(it); it.destroy() }
         web = null
@@ -561,6 +602,10 @@ class MainActivity : Activity() {
     companion object {
         const val DEFAULT_PORT = 8080
         private val IP = Regex("""^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$""")
+        private const val MAX_RELOADS = 3
+        /** Fichier sans lequel la page de Bae ne marche pas (les images et les données, elles, se redemandent). */
+        fun isPagePart(path: String): Boolean = Regex("^/[^/]+\\.(js|css)$").matches(path)
+
         /** 6 chiffres depuis Bae 1.6.0, 4 avant. */
         val CODE = Regex("""\d{4}|\d{6}""")
 
