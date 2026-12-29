@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.InputFilter
 import android.text.InputType
 import android.util.TypedValue
@@ -96,13 +97,17 @@ class MainActivity : Activity() {
         Page(R.drawable.tuto_1, "1. Ouvrez les Réglages",
             "Sur l'écran du robot, dans Bae, touchez « Réglages » (1), tout en bas de la barre de gauche."),
         Page(R.drawable.tuto_2, "2. Choisissez « Téléphone »",
-            "Dans la liste des réglages, touchez « Téléphone » (2)."),
-        Page(R.drawable.tuto_3, "3. Notez les informations",
-            "Vous y trouvez l'adresse IP (3), sur la ligne « Si le nom ne marche pas sur ton téléphone », le port (4) " +
-                "et le code d'appairage (5).\n\n" +
-                "Notez-les sur un bout de papier : vous allez les saisir à l'étape suivante.\n\n" +
-                "L'adresse IP et le port ne changent pas. Le code, lui, change à chaque redémarrage du robot : " +
-                "il suffira alors de taper le nouveau code."),
+            "Dans la liste des réglages, touchez « Téléphone » (2).\n\n" +
+                "Si « Serveur pour l'appli téléphone » est sur « Non », touchez ce bouton pour le passer sur « Oui »."),
+        Page(R.drawable.tuto_3, "3. Notez l'adresse et le port",
+            "Vous y trouvez l'adresse IP (3), sur la ligne « Si le nom ne marche pas sur ton téléphone », et le port (4).\n\n" +
+                "Touchez ensuite « Appairer un téléphone » (5)."),
+        Page(R.drawable.tuto_4, "4. Notez le code",
+            "Un code à 6 chiffres (6) s'affiche pendant 3 minutes, pour un seul téléphone. " +
+                "Laissez cet écran ouvert sur le robot : le quitter annule le code.\n\n" +
+                "Vous allez saisir ces informations maintenant. C'est à faire une seule fois : ce téléphone reste appairé, " +
+                "même si le robot redémarre.\n\n" +
+                "Avec Bae 1.6 ou plus ancien, le code est déjà affiché, mais il change à chaque redémarrage du robot."),
     )
 
     private fun showTuto(index: Int) {
@@ -193,7 +198,7 @@ class MainActivity : Activity() {
             addView(portField, wide(top = 4))
             addView(label("Code d'appairage"), lp(top = 12))
             addView(codeField, wide(top = 4))
-            addView(text("Le code est affiché sur le robot (Réglages › Téléphone). Laissez vide si ce téléphone est déjà appairé.", 12f, TEXT2), lp(top = 4))
+            addView(text("Sur le robot : Réglages › Téléphone › « Appairer un téléphone ». Le code reste affiché 3 minutes. Laissez vide si ce téléphone est déjà appairé.", 12f, TEXT2), lp(top = 4))
             addView(search, lp(top = 14))
             addView(status, lp(top = 10))
         }
@@ -259,7 +264,7 @@ class MainActivity : Activity() {
             c.connectTimeout = 3000; c.readTimeout = 5000
             c.requestMethod = "POST"; c.doOutput = true
             c.setRequestProperty("Content-Type", "application/json")
-            c.outputStream.use { it.write(JSONObject().put("code", code).put("device", "Bae Compagnon (Android)").toString().toByteArray()) }
+            c.outputStream.use { it.write(JSONObject().put("code", code).put("device", deviceLabel(Build.VERSION.RELEASE, phoneName())).toString().toByteArray()) }
             val status = c.responseCode
             val body = (if (status in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
             val json = try { JSONObject(body) } catch (_: Exception) { JSONObject() }
@@ -269,6 +274,11 @@ class MainActivity : Activity() {
             Result(error = "Le robot ne répond pas : ${e.message}")
         }
     }
+
+    /** Nom donné au téléphone dans ses réglages, sinon son modèle. */
+    private fun phoneName(): String =
+        (if (Build.VERSION.SDK_INT >= 25) Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) else null)
+            ?.takeIf { it.isNotBlank() } ?: Build.MODEL
 
     private fun isBae(ip: String, port: Int, timeoutMs: Int): Boolean = try {
         val c = URL("http://$ip:$port/manifest.webmanifest").openConnection() as HttpURLConnection
@@ -369,7 +379,7 @@ class MainActivity : Activity() {
     private fun robotMenu(withQuit: Boolean = false) {
         val items = mutableListOf(
             "Mettre le robot en veille" to { sleepRobot() },
-            "Saisir un nouveau code d'appairage" to { showConnect("Le code a changé ? Il change à chaque redémarrage du robot : saisissez le nouveau (Réglages › Téléphone sur le robot).") },
+            "Appairer ce téléphone (code)" to { showConnect("Sur le robot, touchez Réglages › Téléphone › « Appairer un téléphone », puis saisissez le code affiché.") },
             "Changer de robot (adresse, port)" to { showConnect() },
             "Diagnostic des commandes vocales" to { showVoiceReport() },
             "Revoir le tutoriel" to { showTuto(0) },
@@ -449,7 +459,7 @@ class MainActivity : Activity() {
                 main.post {
                     val msg = when {
                         status == 200 -> "Robot en veille"
-                        status == 401 -> "Ce téléphone n'est pas (ou plus) appairé, par exemple après un redémarrage du robot. Appuyez sur Retour › Changer de robot et saisissez le nouveau code."
+                        status == 401 -> "Ce téléphone n'est pas (ou plus) appairé. Appuyez sur Retour › Appairer ce téléphone."
                         error.isNotEmpty() -> error
                         else -> "Mise en veille impossible (erreur $status)."
                     }
@@ -553,6 +563,16 @@ class MainActivity : Activity() {
         private val IP = Regex("""^((25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(25[0-5]|2[0-4]\d|1?\d?\d)$""")
         /** 6 chiffres depuis Bae 1.6.0, 4 avant. */
         val CODE = Regex("""\d{4}|\d{6}""")
+
+        /**
+         * Nom affiché sur le robot parmi les téléphones appairés. Depuis la 1.7.0, Bae ne garde que ce qui suit
+         * « Android <version>; », comme dans l'en-tête d'un navigateur : « Android · Compagnon Pixel 8 ».
+         */
+        fun deviceLabel(android: String, name: String): String {
+            val clean = name.replace(Regex("[();\\s]+"), " ").trim().take(20).trim()
+            return "Bae Compagnon (Android $android; ${"Compagnon $clean".trim()})"
+        }
+
         // couleurs de l'interface web de Bae (app.css)
         val BG = 0xFF0E0F10.toInt()
         val FIELD = 0xFF1A1C1F.toInt()

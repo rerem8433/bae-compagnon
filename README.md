@@ -10,10 +10,10 @@ Bae remplace l'appli d'origine du **Monsieur Cuisine Connect** (Lidl, SKMC 1200)
 
 ## Ce qu'elle fait
 
-- **Tutoriel au premier lancement**, en 3 étapes avec des captures de l'écran du robot : où trouver l'adresse IP, le port et le code d'appairage (Réglages › Téléphone dans Bae).
+- **Tutoriel au premier lancement**, en 4 étapes avec des captures de l'écran du robot : où trouver l'adresse IP, le port et le code d'appairage (Réglages › Téléphone dans Bae).
 - **Fenêtre de connexion** : adresse IP, port (8080 par défaut, comme Bae) et code d'appairage. Le bouton **« Chercher le robot »** parcourt le Wi-Fi et trouve Bae tout seul. L'appli vérifie que c'est bien un robot Bae avant d'enregistrer.
 - **Bae en plein écran**, dans un navigateur intégré, en portrait comme en paysage, sans recharger la page quand on tourne le téléphone.
-- **Bouton Retour** : il revient en arrière dans Bae. Au début de l'historique, il ouvre un menu : mettre le robot en veille, nouveau code d'appairage, changer de robot, diagnostic des commandes vocales, revoir le tutoriel, rechercher une mise à jour, quitter.
+- **Bouton Retour** : il revient en arrière dans Bae. Au début de l'historique, il ouvre un menu : mettre le robot en veille, appairer ce téléphone, changer de robot, diagnostic des commandes vocales, revoir le tutoriel, rechercher une mise à jour, quitter.
 - **Commandes vocales et lecture à voix haute** : les boutons « Commandes » et « Voix » de Bae fonctionnent dans l'appli (voir plus bas).
 - **Nouvelle version** : un message prévient, au plus une fois par jour, quand une version plus récente est publiée. Le menu du bouton Retour permet de l'ouvrir, ou de « Rechercher une mise à jour » tout de suite.
 - **Robot injoignable** : un écran propose de réessayer ou de changer d'adresse.
@@ -31,7 +31,9 @@ Dans une recette, touchez « Commandes » et autorisez le micro. Dites « suivan
 
 ## Le code d'appairage
 
-Le code a **6 chiffres** depuis Bae 1.6.0, 4 avant ; l'appli accepte les deux. Bae tire un **nouveau code à chaque démarrage** (et après 10 essais ratés), et oublie alors les téléphones appairés. Après un redémarrage du robot, Bae redemande le code dès qu'une commande en a besoin ; on peut aussi le saisir par Retour › « Saisir un nouveau code d'appairage ». L'adresse IP et le port, eux, ne changent pas.
+Sur le robot, touchez Réglages › Téléphone › **« Appairer un téléphone »** : un code à 6 chiffres s'affiche pendant 3 minutes, pour un seul téléphone. Laissez cet écran ouvert le temps de le saisir dans l'appli. C'est à faire **une seule fois** : le téléphone reste appairé même si le robot redémarre, et apparaît sur le robot dans la liste des téléphones appairés, où l'on peut le retirer. Pour le faire plus tard : Retour › « Appairer ce téléphone (code) ».
+
+Avec Bae 1.6 ou plus ancien, le code est déjà affiché, mais il change à chaque redémarrage du robot : il faut alors le saisir de nouveau. L'appli accepte aussi les codes à 4 chiffres d'avant Bae 1.6.0.
 
 ## Installation
 
@@ -43,7 +45,7 @@ Android 6.0 ou plus récent. Le téléphone doit être sur le même Wi-Fi que le
 
 ## Versions
 
-Le numéro suit celui de Bae : Compagnon 1.6.1 accompagne Bae 1.6.1. Un quatrième nombre (1.6.1.1) désigne une version de Compagnon sortie entre deux versions de Bae.
+Le numéro suit celui de Bae : Compagnon 1.8.0 accompagne Bae 1.8.0. Un quatrième nombre (1.6.1.1) désigne une version de Compagnon sortie entre deux versions de Bae.
 
 L'appli demande à GitHub, au plus une fois par heure quand on l'ouvre, le numéro de la dernière version publiée. Elle n'envoie aucune donnée sur vous ou votre robot, et n'installe rien toute seule.
 
